@@ -45,6 +45,8 @@ from saml2.sigver import DecryptError
 from saml2.sigver import SignatureError
 from saml2.sigver import security_context
 from saml2.sigver import signed
+from saml2.strict_decrypt import StrictDecryptionError
+from saml2.strict_decrypt import decrypt_encrypted_assertions
 from saml2.time_util import later_than
 from saml2.time_util import str_to_time
 from saml2.validate import NotValid
@@ -231,7 +233,11 @@ def authn_response(
     allow_unsolicited=False,
     want_assertions_signed=False,
     conv_info=None,
+    strict_decryption=None,
 ):
+    if strict_decryption is None:
+        strict_decryption = conf.getattr("strict_decryption", None)
+
     sec = security_context(conf)
     if not timeslack:
         try:
@@ -250,6 +256,7 @@ def authn_response(
         allow_unsolicited=allow_unsolicited,
         want_assertions_signed=want_assertions_signed,
         conv_info=conv_info,
+        strict_decryption=strict_decryption,
     )
 
 
@@ -433,6 +440,7 @@ class StatusResponse:
 
     def update(self, mold):
         self.xmlstr = mold.xmlstr
+        self.origxml = mold.origxml
         self.in_response_to = mold.in_response_to
         self.response = mold.response
 
@@ -490,6 +498,7 @@ class AuthnResponse(StatusResponse):
         want_assertions_or_response_signed=False,
         want_response_signed=False,
         conv_info=None,
+        strict_decryption=None,
         **kwargs,
     ):
 
@@ -512,6 +521,12 @@ class AuthnResponse(StatusResponse):
         self.require_response_signature = want_response_signed
         self.test = test
         self.allow_unknown_attributes = allow_unknown_attributes
+        self.strict_decryption = kwargs.pop(
+            "strict_decryption_config", strict_decryption
+        )
+        self.decryption_trace = None
+        self.decrypted_xml = None
+        self.original_decryption_xml = None
         #
         try:
             self.extension_schema = kwargs["extension_schema"]
@@ -551,6 +566,161 @@ class AuthnResponse(StatusResponse):
         self.came_from = None
         self.ava = None
         self.assertion = None
+        self.assertions = []
+        self.name_id = None
+        self.session_not_on_or_after = 0
+        self.decryption_trace = None
+        self.decrypted_xml = None
+        self.original_decryption_xml = None
+
+    def _reset_decryption_state(self):
+        """Remove every partially validated business object after a failure."""
+
+        self.assertion = None
+        self.assertions = []
+        self.name_id = None
+        self.ava = None
+        self.came_from = None
+        self.not_on_or_after = 0
+        self.session_not_on_or_after = 0
+        self.decryption_trace = None
+        self.decrypted_xml = None
+        self.original_decryption_xml = None
+
+    def set_strict_decryption(self, config):
+        """Enable strict decryption for a later :meth:`verify` call."""
+
+        from saml2.strict_decrypt import StrictDecryptionConfig
+
+        if not isinstance(config, StrictDecryptionConfig):
+            raise ValueError("config must be a StrictDecryptionConfig instance")
+        self.strict_decryption = config
+        return self
+
+    @staticmethod
+    def _reject_legacy_encrypted_parts(assertion):
+        """Do not let strict mode silently fall back to the old decrypt path."""
+
+        subject = getattr(assertion, "subject", None)
+        if subject is not None and getattr(subject, "encrypted_id", None):
+            raise StrictDecryptionError(
+                "EncryptedID requires an explicit strict decryption policy"
+            )
+        for statement in getattr(assertion, "attribute_statement", []) or []:
+            if getattr(statement, "encrypted_attribute", None):
+                raise StrictDecryptionError(
+                    "EncryptedAttribute requires an explicit strict decryption policy"
+                )
+
+    def _parse_assertion_strict(self):
+        """Decrypt and validate using an RP supplied strict policy.
+
+        Validation is intentionally staged.  Nothing is published on ``self``
+        until every assertion has passed decryption, signature, issuer,
+        audience, time and SubjectConfirmation checks.
+        """
+
+        if not isinstance(self.response, samlp.Response):
+            raise InvalidAssertion("Strict decryption requires a SAML Response")
+
+        original_xml = self.origxml or self.xmlstr
+        try:
+            result = decrypt_encrypted_assertions(original_xml, self.strict_decryption)
+        except StrictDecryptionError:
+            self._reset_decryption_state()
+            raise
+
+        if result.assertion_count != self.strict_decryption.expected_assertion_count:
+            self._reset_decryption_state()
+            raise InvalidAssertion(
+                "Strict decryption assertion count does not match the policy"
+            )
+
+        if self.strict_decryption.require_assertion_signature:
+            self.require_signature = True
+
+        validated_assertions = []
+        primary = {
+            "name_id": None,
+            "not_on_or_after": 0,
+            "session_not_on_or_after": 0,
+            "came_from": None,
+        }
+
+        original_xmlstr = self.xmlstr
+        try:
+            for assertion in list(self.response.assertion):
+                self._reject_legacy_encrypted_parts(assertion)
+                self.assertion = None
+                self.name_id = None
+                self.not_on_or_after = 0
+                self.session_not_on_or_after = 0
+                self.came_from = None
+                self.xmlstr = original_xmlstr
+                self._assertion(assertion, verified=False)
+                if not validated_assertions:
+                    primary = {
+                        "name_id": self.name_id,
+                        "not_on_or_after": self.not_on_or_after,
+                        "session_not_on_or_after": self.session_not_on_or_after,
+                        "came_from": self.came_from,
+                    }
+                validated_assertions.append(assertion)
+
+            for item in result.assertions:
+                assertion = item.assertion
+                self._reject_legacy_encrypted_parts(assertion)
+                self.assertion = None
+                self.name_id = None
+                self.not_on_or_after = 0
+                self.session_not_on_or_after = 0
+                self.came_from = None
+                self.xmlstr = item.raw_xml.decode("utf-8", errors="replace")
+                # verified=False is important: the caller's assertion signature
+                # requirement is enforced here, independently of the response
+                # signature that was checked while loading the message.
+                self._assertion(assertion, verified=False)
+                if not validated_assertions:
+                    primary = {
+                        "name_id": self.name_id,
+                        "not_on_or_after": self.not_on_or_after,
+                        "session_not_on_or_after": self.session_not_on_or_after,
+                        "came_from": self.came_from,
+                    }
+                validated_assertions.append(assertion)
+        except Exception:
+            self._reset_decryption_state()
+            raise
+
+        if not validated_assertions:
+            self._reset_decryption_state()
+            raise InvalidAssertion("Strict decryption produced no usable assertions")
+
+        self.response.assertion = validated_assertions
+        self.response.encrypted_assertion = []
+        self.assertions = validated_assertions
+        self.assertion = validated_assertions[0]
+        self.name_id = primary["name_id"]
+        self.not_on_or_after = primary["not_on_or_after"]
+        self.session_not_on_or_after = primary["session_not_on_or_after"]
+        self.came_from = primary["came_from"]
+        self.decryption_trace = result
+        self.decrypted_xml = result.decrypted_xml
+        self.original_decryption_xml = result.original_xml
+        self.xmlstr = result.decrypted_xml or original_xmlstr
+
+        if self.context == "AuthnReq" or self.context == "AttrQuery":
+            try:
+                self.ava = self.get_identity()
+            except Exception:
+                self._reset_decryption_state()
+                raise
+            logger.debug(
+                "Strict decryption produced %d assertions",
+                len(validated_assertions),
+            )
+
+        return True
 
     def authn_statement_ok(self, optional=False):
         n_authn_statements = len(self.assertion.authn_statement)
@@ -636,6 +806,10 @@ class AuthnResponse(StatusResponse):
         #            "urn:oasis:names:tc:SAML:2.0:assertion:EncryptedAttribute"]
 
         for encattr in attribute_statement.encrypted_attribute:
+            if getattr(self, "strict_decryption", None) is not None:
+                raise StrictDecryptionError(
+                    "EncryptedAttribute is not covered by the strict assertion policy"
+                )
             if not encattr.encrypted_key:
                 _decr = self.sec.decrypt_keys(encattr.encrypted_data, keys=keys)
                 _attr = attribute_from_string(_decr)
@@ -647,7 +821,8 @@ class AuthnResponse(StatusResponse):
                 attribute_statement.attribute.extend(attrlist)
 
     def read_attribute_statement(self, attr_statem):
-        logger.debug("Attribute Statement: %s", attr_statem)
+        if getattr(self, "strict_decryption", None) is None:
+            logger.debug("Attribute Statement: %s", attr_statem)
         # for aconv in self.attribute_converters:
         #    logger.debug("Converts name format: %s", aconv.name_format)
 
@@ -658,7 +833,7 @@ class AuthnResponse(StatusResponse):
         """The assertion can contain zero or more attributeStatements"""
         ava = {}
         for _assertion in self.assertions:
-            if _assertion.advice:
+            if _assertion.advice and getattr(self, "strict_decryption", None) is None:
                 if _assertion.advice.assertion:
                     for tmp_assertion in _assertion.advice.assertion:
                         if tmp_assertion.attribute_statement:
@@ -672,7 +847,8 @@ class AuthnResponse(StatusResponse):
             if _assertion.attribute_statement:
                 logger.debug("Assertion contains %s attribute statement(s)", (len(self.assertion.attribute_statement)))
                 for _attr_statem in _assertion.attribute_statement:
-                    logger.debug(f"Attribute Statement: {_attr_statem}")
+                    if getattr(self, "strict_decryption", None) is None:
+                        logger.debug(f"Attribute Statement: {_attr_statem}")
                     ava.update(self.read_attribute_statement(_attr_statem))
             if not ava:
                 logger.debug("Assertion contains no attribute statements")
@@ -771,7 +947,8 @@ class AuthnResponse(StatusResponse):
             _name_id = saml.name_id_from_string(_name_id_str)
             self.name_id = _name_id
 
-        logger.info("Subject NameID: %s", self.name_id)
+        if getattr(self, "strict_decryption", None) is None:
+            logger.info("Subject NameID: %s", self.name_id)
         return self.name_id
 
     def _assertion(self, assertion, verified=False):
@@ -797,7 +974,8 @@ class AuthnResponse(StatusResponse):
 
         self.assertion = assertion
         logger.debug("assertion context: %s", self.context)
-        logger.debug("assertion keys: %s", assertion.keyswv())
+        if getattr(self, "strict_decryption", None) is None:
+            logger.debug("assertion keys: %s", assertion.keyswv())
         logger.debug("outstanding_queries: %s", self.outstanding_queries)
 
         # if self.context == "AuthnReq" or self.context == "AttrQuery":
@@ -901,9 +1079,12 @@ class AuthnResponse(StatusResponse):
         """Parse the assertions for a saml response.
 
         :param keys: A string representing a RSA key or a list of strings
-        containing RSA keys.
+            containing RSA keys.
         :return: True if the assertions are parsed otherwise False.
         """
+        if getattr(self, "strict_decryption", None) is not None:
+            return self._parse_assertion_strict()
+
         if self.context == "AuthnQuery":
             # can contain one or more assertions
             pass
@@ -1301,7 +1482,11 @@ def response_factory(
     allow_unsolicited=False,
     want_assertions_signed=False,
     conv_info=None,
+    strict_decryption=None,
 ):
+    if strict_decryption is None:
+        strict_decryption = conf.getattr("strict_decryption", None)
+
     sec_context = security_context(conf)
     if not timeslack:
         try:
@@ -1329,6 +1514,7 @@ def response_factory(
                 extension_schema=extension_schema,
                 want_assertions_signed=want_assertions_signed,
                 conv_info=conv_info,
+                strict_decryption=strict_decryption,
             )
             authnresp.update(response)
             return authnresp

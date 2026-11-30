@@ -230,6 +230,7 @@ class Config:
         self.signing_algorithm = None
         self.digest_algorithm = None
         self.http_client_timeout = None
+        self.strict_decryption = None
 
     def setattr(self, context, attr, val):
         if context == "":

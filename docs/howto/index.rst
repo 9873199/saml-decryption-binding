@@ -36,5 +36,5 @@ WSGI or non-WSGI environment.
    :maxdepth: 1
 
    config
-
+   strict_decryption
 
