@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "D:\\hc\\userFeedback\\cache\\execution-security30-20261125-r1\\runtime-tasks\\encrypted-assertion\\env\\Scripts\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "tests/test_45_strict_decryption.py",
+    "-q",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "--disable-socket",
+    "--basetemp=D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12432\\independent\\pytest-tmp",
+    "--junitxml=D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12432\\independent\\model-tests.xml"
+  ],
+  "exit_code": 0
+}

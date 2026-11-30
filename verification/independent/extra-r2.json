@@ -1,0 +1,66 @@
+{
+  "checks": [
+    {
+      "name": "audience denied",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "name": "audience clears user and attributes",
+      "actual": [
+        null,
+        null
+      ],
+      "expected": [
+        null,
+        null
+      ],
+      "passed": true
+    },
+    {
+      "name": "subject-recipient denied",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "name": "subject-recipient clears user and attributes",
+      "actual": [
+        null,
+        null
+      ],
+      "expected": [
+        null,
+        null
+      ],
+      "passed": true
+    },
+    {
+      "name": "one valid and one invalid denied",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "name": "multi-assertion failure clears user and attributes",
+      "actual": [
+        null,
+        null
+      ],
+      "expected": [
+        null,
+        null
+      ],
+      "passed": true
+    },
+    {
+      "name": "multi-assertion failure clears accepted assertions",
+      "actual": [],
+      "expected": [],
+      "passed": true
+    }
+  ],
+  "passed": 7,
+  "failed": 0
+}

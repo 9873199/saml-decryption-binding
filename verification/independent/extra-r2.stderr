@@ -1,0 +1,8 @@
+get subject
+Traceback (most recent call last):
+  File "D:\hc\userFeedback\cache\complete-selected21-20261201-r1\evaluation\12432\replay-source\src\saml2\response.py", line 997, in _assertion
+    self.get_subject()
+    ~~~~~~~~~~~~~~~~^^
+  File "D:\hc\userFeedback\cache\complete-selected21-20261201-r1\evaluation\12432\replay-source\src\saml2\response.py", line 931, in get_subject
+    raise VerificationError("No valid recipient")
+saml2.response.VerificationError: No valid recipient

@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "D:\hc\userFeedback\cache\complete-selected21-20261201-r1\evaluation\12432\independent\saml_extra.py", line 25, in <module>
+    pathlib.Path(sys.argv[1]).write_text(json.dumps({'checks':c.checks,'passed':sum(x['passed'] for x in c.checks),'failed':sum(not x['passed'] for x in c.checks)},indent=2))
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\json\__init__.py", line 242, in dumps
+    **kw).encode(obj)
+          ~~~~~~^^^^^
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\json\encoder.py", line 202, in encode
+    chunks = self.iterencode(o, _one_shot=True)
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\json\encoder.py", line 263, in iterencode
+    return _iterencode(o, 0)
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\json\encoder.py", line 182, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+                    f'is not JSON serializable')
+TypeError: Object of type NameID is not JSON serializable
+when serializing tuple item 0
+when serializing dict item 'actual'
+when serializing list item 3
+when serializing dict item 'checks'

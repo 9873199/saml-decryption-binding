@@ -1,0 +1,8 @@
+PASS audience denied: True
+PASS audience clears user and attributes: (None, None)
+PASS subject-recipient denied: True
+PASS subject-recipient clears user and attributes: (None, None)
+PASS one valid and one invalid denied: True
+PASS multi-assertion failure clears user and attributes: (None, None)
+PASS multi-assertion failure clears accepted assertions: []
+Summary: 7 passed

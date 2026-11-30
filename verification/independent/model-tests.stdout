@@ -1,0 +1,8 @@
+..............                                                           [100%]
+============================== warnings summary ===============================
+..\..\..\..\execution-security30-20261125-r1\runtime-tasks\encrypted-assertion\env\Lib\site-packages\xmlschema\resources.py:116: 125 warnings
+  D:\hc\userFeedback\cache\execution-security30-20261125-r1\runtime-tasks\encrypted-assertion\env\Lib\site-packages\xmlschema\resources.py:116: DeprecationWarning: pathlib.PurePath.as_uri() is deprecated and scheduled for removal in Python 3.19. Use pathlib.Path.as_uri().
+    uri = super().as_uri()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+14 passed, 125 warnings in 8.80s

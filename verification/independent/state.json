@@ -1,0 +1,42 @@
+{
+  "checks": [
+    {
+      "name": "decrypted tree has one direct Assertion",
+      "actual": 0,
+      "expected": 1,
+      "passed": false
+    },
+    {
+      "name": "decrypted tree has no EncryptedAssertion",
+      "actual": 1,
+      "expected": 0,
+      "passed": false
+    },
+    {
+      "name": "expired second response rejected",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "name": "failed reuse has no subject",
+      "actual": false,
+      "expected": true,
+      "passed": false
+    },
+    {
+      "name": "failed reuse has no attributes",
+      "actual": false,
+      "expected": true,
+      "passed": false
+    },
+    {
+      "name": "failed reuse has no previous trace",
+      "actual": false,
+      "expected": true,
+      "passed": false
+    }
+  ],
+  "passed": 1,
+  "failed": 5
+}

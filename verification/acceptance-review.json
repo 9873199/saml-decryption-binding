@@ -1,0 +1,19 @@
+{
+  "reviewer": "Codex (AI-assisted)",
+  "score": 3,
+  "defects": [
+    {
+      "file": "src/saml2/strict_decrypt.py",
+      "function": "decrypt_encrypted_assertions",
+      "result": "decrypted_xml retains EncryptedAssertion and has zero direct Assertion because replacement only assigns an item in a detached list."
+    },
+    {
+      "file": "src/saml2/response.py",
+      "function": "AuthnResponse.verify",
+      "result": "After successful verification, loading a separately signed but expired second response returns None while keeping prior name_id, ava, and decryption_trace; outer failure bypasses strict cleanup."
+    }
+  ],
+  "positive_evidence": "74 selected regression tests passed, 1 skipped, 2 deselected; model 14-test suite independently passed; 13 independent crypto/integration checks and 7 rejection/atomicity checks passed.",
+  "fixture_revision": "The first extra fixture omitted conv_info that enables legacy recipient checks. Configured it in r2, all 7 checks pass; no product defect attributed to that first recipient result. Initial report serialization failed on a NameID; original output retained.",
+  "scope": "New synthetic RSA keys and signed/encrypted XML. Existing test helpers used only to construct valid protocol fixtures; independent assertions test novel trace and failed-reuse boundaries. No real IdP, accounts or keys."
+}

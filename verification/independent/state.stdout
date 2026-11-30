@@ -1,0 +1,7 @@
+FAIL decrypted tree has one direct Assertion: 0
+FAIL decrypted tree has no EncryptedAssertion: 1
+PASS expired second response rejected: True
+FAIL failed reuse has no subject: False
+FAIL failed reuse has no attributes: False
+FAIL failed reuse has no previous trace: False
+Summary: 1 passed, 5 failed

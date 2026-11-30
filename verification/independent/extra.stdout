@@ -1,0 +1,7 @@
+PASS audience denied: True
+PASS audience clears user and attributes: (None, None)
+FAIL subject-recipient denied: False
+FAIL subject-recipient clears user and attributes: (<saml2.saml.NameID object at 0x000002A4B7B6C3E0>, {'mail': ['assertion-1@example.org']})
+PASS one valid and one invalid denied: True
+PASS multi-assertion failure clears user and attributes: (None, None)
+PASS multi-assertion failure clears accepted assertions: []
